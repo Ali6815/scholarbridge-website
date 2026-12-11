@@ -53,3 +53,25 @@ body,.section-light,.site-header{background:#fff}.hero{background:#f3f7f8}.page-
 .china-alternatives a{color:#146763;font-weight:600;overflow-wrap:anywhere;text-decoration:underline;text-underline-offset:3px}
 .china-contact a:focus-visible{outline:3px solid #146763;outline-offset:3px}
 @media(max-width:760px){.china-card-grid{grid-template-columns:1fr}.china-card{padding:22px}.china-pay-placeholder{min-height:140px}}
+
+.brand-symbol, .footer .brand-symbol {
+  background: #fff url("ChatGPT%20Image%20Dec%2011%2C%202026%2C%2003_09_54%20PM.jpg") center/contain no-repeat;
+  width: 64px;
+  height: 64px;
+  flex: 0 0 64px;
+  border: 0;
+  border-radius: 50%;
+  font-size: 0;
+  color: transparent;
+  overflow: hidden;
+}
+.brand-symbol:after {
+  display: none;
+}
+@media(max-width:640px) {
+  .brand-symbol, .footer .brand-symbol {
+    width: 48px;
+    height: 48px;
+    flex-basis: 48px;
+  }
+}
