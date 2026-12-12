@@ -54,24 +54,10 @@ body,.section-light,.site-header{background:#fff}.hero{background:#f3f7f8}.page-
 .china-contact a:focus-visible{outline:3px solid #146763;outline-offset:3px}
 @media(max-width:760px){.china-card-grid{grid-template-columns:1fr}.china-card{padding:22px}.china-pay-placeholder{min-height:140px}}
 
-.brand-symbol, .footer .brand-symbol {
-  background: #fff url("ChatGPT%20Image%20Dec%2011%2C%202026%2C%2003_09_54%20PM.jpg") center/contain no-repeat;
-  width: 64px;
-  height: 64px;
-  flex: 0 0 64px;
-  border: 0;
-  border-radius: 50%;
-  font-size: 0;
-  color: transparent;
-  overflow: hidden;
+/* Keep the existing navigation readable after adding Team and WeChat. */
+@media (min-width:851px) and (max-width:1220px){
+  .site-header{height:75px}.menu-toggle{display:block}
+  .nav{display:none;position:absolute;top:75px;left:0;right:0;background:white;border-bottom:1px solid var(--line);padding:15px 25px 25px;box-shadow:var(--shadow);flex-direction:column;align-items:stretch;gap:0}
+  .nav.open{display:flex}.nav a{font-size:15px;padding:10px 8px}
 }
-.brand-symbol:after {
-  display: none;
-}
-@media(max-width:640px) {
-  .brand-symbol, .footer .brand-symbol {
-    width: 48px;
-    height: 48px;
-    flex-basis: 48px;
-  }
-}
+.online-enquiry{margin:16px 0;padding:18px;border:1px solid #cbdbe1;background:#f2f8fa;border-radius:8px}.online-enquiry[hidden]{display:none!important}.online-enquiry p{margin:0 0 12px;color:#214b5d}.online-enquiry .btn{margin-top:12px}.online-enquiry .btn:disabled{opacity:.55;cursor:not-allowed}

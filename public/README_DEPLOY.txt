@@ -1,0 +1,2 @@
+SCHOLARBRIDGE PRIVATE REVIEW BUILD
+This is the private preview, not a production deployment package. Robots indexing is disabled. Contact forms prepare email or WhatsApp messages for visitors to send manually. The live enquiry API and automated email confirmation are not connected. Use the cumulative release package's build:launch command to generate SEO-enabled files for an authorized production deployment after team acceptance and backend configuration.
