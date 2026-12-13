@@ -1,5 +1,5 @@
 interface Statement { bind(...values: unknown[]): Statement; run(): Promise<unknown>; first<T>(): Promise<T|null>; all<T>(): Promise<{results:T[]}> }
-interface Env { DB: {prepare(sql:string):Statement; batch(stmts:Statement[]):Promise<unknown>}; ADMIN_TOKEN?:string; RATE_SALT?:string; TURNSTILE_SECRET?:string; TURNSTILE_SITEKEY?:string; SITE_ORIGIN?:string; BREVO_API_KEY?:string; MAIL_FROM?:string; TEAM_EMAIL?:string }
+interface Env { DB: {prepare(sql:string):Statement; batch(stmts:Statement[]):Promise<unknown>}; ADMIN_TOKEN?:string; RATE_SALT?:string; TURNSTILE_SECRET?:string; TURNSTILE_SITEKEY?:string; SITE_ORIGIN?:string; BREVO_API_KEY?:string; MAIL_FROM?:string; TEAM_EMAIL?:string; CRM_WEBHOOK_URL?:string; CRM_SECRET?:string }
 const json=(data:unknown,status=200)=>new Response(JSON.stringify(data),{status,headers:{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store','X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer'}});
 const limits:Record<string,number>={name:100,email:180,phone:35,service:180,country:100,organization:180,level:100,deadline:10,consultation:180,subject:180,date:10,time:5,timezone:80,message:4000};
 const emailOK=(v:string)=>/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v)&&v.length<=180;
@@ -22,7 +22,64 @@ async function mail(env:Env,id:string,kind:'client'|'team',data:Record<string,st
  }catch{/* indeterminate: do not retry automatically or duplicate emails */}
  await env.DB.prepare('UPDATE enquiry_emails SET state=?,provider_id=?,updated_at=CURRENT_TIMESTAMP WHERE enquiry_id=? AND kind=?').bind(state,provider,id,kind).run();
 }
-export async function onRequest({request:r,env}:{request:Request;env:Env}){
+
+// CRM state lives in the existing JSON payload; it is inserted atomically with the enquiry.
+// Only the minimum contact and service fields leave D1. No research narrative or subject is exported.
+type CRMState={state:string;attempts:number;due:number;lease?:string;error?:string};
+const crmMaxAttempts=5;
+const crmStart=()=>({state:'queued',attempts:0,due:0});
+export function crmReady(env:Pick<Env,'CRM_WEBHOOK_URL'|'CRM_SECRET'>){
+ try{const u=new URL(env.CRM_WEBHOOK_URL||'');return u.protocol==='https:'&&u.hostname==='script.google.com'&&!u.port&&!u.username&&!u.password&&!u.search&&!u.hash&&/^\/macros\/s\/[A-Za-z0-9_-]+\/exec$/.test(u.pathname)&&typeof env.CRM_SECRET==='string'&&env.CRM_SECRET.length>=40;}catch{return false;}
+}
+const sheetText=(v:unknown)=>{const s=typeof v==='string'?v:'';return /^[\s\u0000-\u001f]*[=+\-@]/.test(s)?"'"+s:s};
+export function crmPayload(id:string,data:Record<string,unknown>,states:{kind:string;state:string}[],secret:string){
+ const emailState=(kind:string)=>({accepted:'Accepted',failed:'Failed',unknown:'Unknown',sending:'Pending',queued:'Pending'}[states.find(x=>x.kind===kind)?.state as 'accepted'|'failed'|'unknown'|'sending'|'queued']||'Pending');
+ return {secret,enquiry_id:id,name:sheetText(data.name),email:sheetText(data.email),phone:sheetText(data.phone),country:sheetText(data.country),organization:sheetText(data.organization),research_field:'',service:sheetText(data.service),deadline:sheetText(data.deadline),client_email_status:emailState('client'),team_email_status:emailState('team'),message:'Review details in protected enquiry dashboard.'};
+}
+export async function crmPost(env:Pick<Env,'CRM_WEBHOOK_URL'|'CRM_SECRET'>,payload:ReturnType<typeof crmPayload>,send:typeof fetch=fetch):Promise<string>{
+ if(!crmReady(env))return 'not_configured';
+ try{
+  const signal=AbortSignal.timeout(10000);
+  let r=await send(env.CRM_WEBHOOK_URL!,{method:'POST',headers:{'content-type':'application/json','accept':'application/json'},body:JSON.stringify(payload),redirect:'manual',signal});
+  if(r.status===302||r.status===303){
+   const location=r.headers.get('location');if(!location)return 'invalid_redirect';
+   const u=new URL(location);
+   if(u.protocol!=='https:'||u.hostname!=='script.googleusercontent.com'||u.username||u.password||u.port||u.pathname!=='/macros/echo')return 'invalid_redirect';
+   // The redirected content URL is fetched with GET; NEVER forward the secret.
+   r=await send(u.toString(),{method:'GET',headers:{accept:'application/json'},redirect:'manual',signal});
+  }
+  if(!r.ok)return 'http_'+r.status;
+  if(!r.headers.get('content-type')?.toLowerCase().includes('application/json'))return 'invalid_response';
+  const result=await r.json() as {success?:boolean;duplicate?:boolean;enquiry_id?:string;error?:string};
+  if(result?.success===true&&result.enquiry_id===payload.enquiry_id&&(result.duplicate===true||result.duplicate===false))return 'synced';
+  return result?.error==='Unauthorized'?'unauthorized':'rejected';
+ }catch{return 'network_or_timeout';}
+}
+async function syncCRM(env:Env,id:string,manual=false){
+ if(!crmReady(env))return 'not_configured';
+ const now=Math.floor(Date.now()/1000),lease=crypto.randomUUID();
+ // Atomic claim: no two workers can submit the same ID simultaneously. A lost worker can be reclaimed after 60s.
+ const row=await env.DB.prepare("UPDATE enquiries SET payload=json_set(payload,'$.crm.state','sending','$.crm.attempts',json_extract(payload,'$.crm.attempts')+1,'$.crm.due',?,'$.crm.lease',?) WHERE id=? AND json_extract(payload,'$.crm.state') IN ('queued','retry','sending') AND json_extract(payload,'$.crm.due')<=? AND (?=1 OR json_extract(payload,'$.crm.attempts')<?) RETURNING payload").bind(now+60,lease,id,now,manual?1:0,crmMaxAttempts).first<{payload:string}>();
+ if(!row)return 'not_due_or_already_synced';
+ const data=JSON.parse(row.payload) as Record<string,unknown>&{crm:CRMState};
+ let result='internal_error';
+ try{
+  const states=await env.DB.prepare('SELECT kind,state FROM enquiry_emails WHERE enquiry_id=?').bind(id).all<{kind:string;state:string}>();
+  result=await crmPost(env,crmPayload(id,data,states.results,env.CRM_SECRET!));
+ }catch{/* retain retry state if state read failed */}
+ const due=result==='synced'?0:Math.floor(Date.now()/1000)+Math.min(3600,60*2**Math.min(data.crm.attempts-1,6));
+ const next:CRMState={state:result==='synced'?'synced':'retry',attempts:data.crm.attempts,due,error:result==='synced'?'':result};
+ await env.DB.prepare("UPDATE enquiries SET payload=json_set(payload,'$.crm',json(?)) WHERE id=? AND json_extract(payload,'$.crm.lease')=?").bind(JSON.stringify(next),id,lease).run();
+ return result;
+}
+async function retryPendingCRM(env:Env,exclude:string){
+ if(!crmReady(env))return;
+ const now=Math.floor(Date.now()/1000);
+ const row=await env.DB.prepare("SELECT id FROM enquiries WHERE id<>? AND json_extract(payload,'$.crm.state') IN ('queued','retry','sending') AND json_extract(payload,'$.crm.due')<=? AND json_extract(payload,'$.crm.attempts')<? ORDER BY json_extract(payload,'$.crm.due'),created_at LIMIT 1").bind(exclude,now,crmMaxAttempts).first<{id:string}>();
+ if(row)await syncCRM(env,row.id);
+}
+
+export async function onRequest({request:r,env,waitUntil}:{request:Request;env:Env;waitUntil?:(p:Promise<unknown>)=>void}){
  const path=new URL(r.url).pathname.replace(/\/$/,'');let stage='route';try{
  if(path==='/api/health'&&r.method==='GET'){await env.DB.prepare('SELECT 1').first();return json({status:'ok'});}
  if(path==='/api/config'&&r.method==='GET'){if(!required(env))return json({enabled:false});try{await env.DB.prepare('SELECT 1 FROM enquiry_emails LIMIT 1').first();return json({enabled:true,sitekey:env.TURNSTILE_SITEKEY});}catch{return json({enabled:false});}}
@@ -32,11 +89,19 @@ export async function onRequest({request:r,env}:{request:Request;env:Env}){
   if(path==='/api/admin/enquiries'&&r.method==='GET'){
    const u=new URL(r.url),status=u.searchParams.get('status')||'all',offset=Number(u.searchParams.get('offset')||0),q=(u.searchParams.get('q')||'').slice(0,100);
    if(!['all','received','reviewed','closed'].includes(status)||!Number.isSafeInteger(offset)||offset<0||offset>10000)return json({error:'Invalid filter'},400);
-   const rows=await env.DB.prepare("SELECT e.id,e.name,e.email,e.service,e.status,e.created_at,(SELECT state FROM enquiry_emails WHERE enquiry_id=e.id AND kind='client') client_email,(SELECT state FROM enquiry_emails WHERE enquiry_id=e.id AND kind='team') team_email FROM enquiries e WHERE (?='all' OR e.status=?) AND (?='' OR instr(lower(e.name),lower(?))>0 OR instr(lower(e.email),lower(?))>0 OR instr(lower(e.service),lower(?))>0) ORDER BY e.created_at DESC,e.id LIMIT 50 OFFSET ?").bind(status,status,q,q,q,q,offset).all();
+   const rows=await env.DB.prepare("SELECT e.id,e.name,e.email,e.service,e.status,e.created_at,COALESCE(json_extract(e.payload,'$.crm.state'),'not_tracked') crm_state,COALESCE(json_extract(e.payload,'$.crm.attempts'),0) crm_attempts,(SELECT state FROM enquiry_emails WHERE enquiry_id=e.id AND kind='client') client_email,(SELECT state FROM enquiry_emails WHERE enquiry_id=e.id AND kind='team') team_email FROM enquiries e WHERE (?='all' OR e.status=?) AND (?='' OR instr(lower(e.name),lower(?))>0 OR instr(lower(e.email),lower(?))>0 OR instr(lower(e.service),lower(?))>0) ORDER BY e.created_at DESC,e.id LIMIT 50 OFFSET ?").bind(status,status,q,q,q,q,offset).all();
    return json(rows.results);
   }
+  const retryMatch=path.match(/^\/api\/admin\/enquiries\/([^/]+)\/crm-retry$/);
+  if(retryMatch&&r.method==='POST'&&uuidOK(retryMatch[1])){
+   if(r.headers.get('Origin')!==env.SITE_ORIGIN)return json({error:'Forbidden'},403);
+   if(!crmReady(env))return json({error:'CRM not configured'},503);
+   const id=retryMatch[1],row=await env.DB.prepare('SELECT id FROM enquiries WHERE id=?').bind(id).first();if(!row)return json({error:'Not found'},404);
+   const result=await syncCRM(env,id,true);
+   return json({result});
+  }
   const id=path.split('/').pop();
-  if(path.startsWith('/api/admin/enquiries/')&&uuidOK(id)){
+  if(/^\/api\/admin\/enquiries\/[^/]+$/.test(path)&&uuidOK(id)){
    if(r.method==='GET'){const row=await env.DB.prepare('SELECT id,name,email,service,status,payload,created_at FROM enquiries WHERE id=?').bind(id).first();if(!row)return json({error:'Not found'},404);const mail=await env.DB.prepare('SELECT kind,state,provider_id,updated_at FROM enquiry_emails WHERE enquiry_id=?').bind(id).all();return json({enquiry:row,notifications:mail.results});}
    if(r.method==='PATCH'){if(r.headers.get('Origin')!==env.SITE_ORIGIN)return json({error:'Forbidden'},403);const body=await readJSON(r,1024);if(!['received','reviewed','closed'].includes(body?.status))return json({error:'Invalid status'},400);const row=await env.DB.prepare('UPDATE enquiries SET status=? WHERE id=? RETURNING id,status').bind(body.status,id).first();return row?json(row):json({error:'Not found'},404);}
   }
@@ -55,9 +120,12 @@ export async function onRequest({request:r,env}:{request:Request;env:Env}){
   stage='duplicate-check';if(await env.DB.prepare('SELECT id FROM enquiries WHERE id=?').bind(id).first())return json({error:'This reference has already been submitted. Please contact the team if unsure.',reference:id},409);
   stage='email-rate-limit';if(!await limit(env,'email:'+data.email.toLowerCase(),3,3600))return json({error:'Try again later'},429);
   // Store consent version with the data. Atomic outbox records prevent silent loss of notification state.
-  const stored={...data,consent:true,privacyVersion:'2026-12-12',consentAt:new Date().toISOString()};
-  stage='enquiry-insert';await env.DB.batch([env.DB.prepare('INSERT INTO enquiries(id,name,email,service,payload) VALUES (?,?,?,?,?)').bind(id,data.name,data.email,data.service,JSON.stringify(stored)),env.DB.prepare('INSERT INTO enquiry_emails(enquiry_id,kind) VALUES (?,?),(?,?)').bind(id,'client',id,'team')]);
+  const stored={...data,consent:true,privacyVersion:'2026-12-13',consentAt:new Date().toISOString(),crm:crmStart()};
+  stage='enquiry-insert';try{await env.DB.batch([env.DB.prepare('INSERT INTO enquiries(id,name,email,service,payload) VALUES (?,?,?,?,?)').bind(id,data.name,data.email,data.service,JSON.stringify(stored)),env.DB.prepare('INSERT INTO enquiry_emails(enquiry_id,kind) VALUES (?,?),(?,?)').bind(id,'client',id,'team')]);}catch(e){if(await env.DB.prepare('SELECT id FROM enquiries WHERE id=?').bind(id).first())return json({error:'This reference has already been submitted. Please contact the team if unsure.',reference:id},409);throw e;}
   stage='email-dispatch';await Promise.allSettled([mail(env,id,'client',data),mail(env,id,'team',data)]);
+  // CRM failure must never invalidate a durably recorded enquiry or trigger another email.
+  stage='crm-dispatch';const crmTask=async()=>{await syncCRM(env,id).catch(()=>{});await retryPendingCRM(env,id).catch(()=>{});};
+  if(waitUntil)waitUntil(crmTask());else await crmTask();
   // Clean only expired rate-limit counters; never delete client records automatically.
   await env.DB.prepare('DELETE FROM rate_limits WHERE expires<?').bind(now-86400).run().catch(()=>{});
   const states=await env.DB.prepare('SELECT kind,state FROM enquiry_emails WHERE enquiry_id=?').bind(id).all<{kind:string;state:string}>().catch(()=>({results:[]}));
@@ -66,3 +134,4 @@ export async function onRequest({request:r,env}:{request:Request;env:Env}){
  return json({error:'Not found'},404);
  }catch(e){if(e instanceof Response)return json({error:await e.text()},e.status);console.error('ScholarBridge backend failure',stage,e instanceof Error?e.name:'unknown');return json({error:'Service unavailable'},503);}
 }
+

@@ -4,8 +4,6 @@
     {name:'Facebook', detail:'Page', url:'https://www.facebook.com/1412396461963652', mark:'f', color:'#1877f2'},
     {name:'Instagram', detail:'Business profile', url:'https://www.instagram.com/scholarbridgeresearch12026/', mark:'◎', color:'#b22a78'},
     {name:'TikTok', detail:'Research profile', url:'https://www.tiktok.com/@scholarbridgeresearch', mark:'♪', color:'#12202a'},
-    {name:'X', detail:'Business profile', url:'https://x.com/scholarbrii8b6', mark:'𝕏', color:'#12202a'},
-    {name:'Telegram', detail:'Research channel', url:'https://t.me/ScholarBridgeResearchUAE', mark:'➤', color:'#168cc4'}
   ];
   function make() {
     const section=document.createElement('section');
