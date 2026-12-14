@@ -37,7 +37,7 @@ export function crmPayload(id:string,data:Record<string,unknown>,states:{kind:st
  const emailState=(kind:string)=>({accepted:'Accepted',failed:'Failed',unknown:'Unknown',sending:'Pending',queued:'Pending'}[states.find(x=>x.kind===kind)?.state as 'accepted'|'failed'|'unknown'|'sending'|'queued']||'Pending');
  return {secret,enquiry_id:id,name:sheetText(data.name),email:sheetText(data.email),phone:sheetText(data.phone),country:sheetText(data.country),organization:sheetText(data.organization),research_field:'',service:sheetText(data.service),deadline:sheetText(data.deadline),client_email_status:emailState('client'),team_email_status:emailState('team'),message:'Review details in protected enquiry dashboard.'};
 }
-export async function crmPost(env:Pick<Env,'CRM_WEBHOOK_URL'|'CRM_SECRET'>,payload:ReturnType<typeof crmPayload>,send:typeof fetch=fetch):Promise<string>{
+export async function crmPost(env:Pick<Env,'CRM_WEBHOOK_URL'|'CRM_SECRET'>,payload:ReturnType<typeof crmPayload>|{secret:string;enquiry_id:string;action:string;status:string;followup_date:string|null;workflow_revision:number},send:typeof fetch=fetch):Promise<string>{
  if(!crmReady(env))return 'not_configured';
  try{
   const signal=AbortSignal.timeout(10000);
@@ -51,8 +51,8 @@ export async function crmPost(env:Pick<Env,'CRM_WEBHOOK_URL'|'CRM_SECRET'>,paylo
   }
   if(!r.ok)return 'http_'+r.status;
   if(!r.headers.get('content-type')?.toLowerCase().includes('application/json'))return 'invalid_response';
-  const result=await r.json() as {success?:boolean;duplicate?:boolean;enquiry_id?:string;error?:string};
-  if(result?.success===true&&result.enquiry_id===payload.enquiry_id&&(result.duplicate===true||result.duplicate===false))return 'synced';
+  const result=await r.json() as {success?:boolean;duplicate?:boolean;enquiry_id?:string;error?:string;workflow_revision?:number};
+  if(result?.success===true&&result.enquiry_id===payload.enquiry_id&&(!("workflow_revision" in payload)||result.workflow_revision===payload.workflow_revision)&&(result.duplicate===true||result.duplicate===false))return 'synced';
   return result?.error==='Unauthorized'?'unauthorized':'rejected';
  }catch{return 'network_or_timeout';}
 }
@@ -80,6 +80,28 @@ async function retryPendingCRM(env:Env,exclude:string){
  if(row)await syncCRM(env,row.id);
 }
 
+// Workflow outbox is committed atomically with the authoritative dashboard state.
+async function syncWorkflow(env:Env,id:string,manual=false){
+ if(!crmReady(env))return 'not_configured';
+ const now=Math.floor(Date.now()/1000),lease=crypto.randomUUID();
+ const row=await env.DB.prepare("UPDATE enquiries SET payload=json_set(payload,'$.workflow.state','sending','$.workflow.attempts',json_extract(payload,'$.workflow.attempts')+1,'$.workflow.due',?,'$.workflow.lease',?) WHERE id=? AND json_extract(payload,'$.crm.state')='synced' AND json_extract(payload,'$.workflow.state') IN ('queued','retry','sending') AND json_extract(payload,'$.workflow.due')<=? AND (?=1 OR json_extract(payload,'$.workflow.attempts')<5) RETURNING status,payload").bind(now+60,lease,id,now,manual?1:0).first<{status:string;payload:string}>();
+ if(!row)return 'not_due_or_intake_pending';
+ const data=JSON.parse(row.payload),w=data.workflow;
+ const result=await crmPost(env,{secret:env.CRM_SECRET!,enquiry_id:id,action:'workflow_update',status:row.status,followup_date:data.followup_date??null,workflow_revision:w.revision});
+ const due=result==='synced'?0:Math.floor(Date.now()/1000)+Math.min(3600,60*2**Math.min(w.attempts-1,6));
+ await env.DB.prepare("UPDATE enquiries SET payload=json_set(payload,'$.workflow.state',?,'$.workflow.due',?,'$.workflow.error',?) WHERE id=? AND json_extract(payload,'$.workflow.lease')=? AND json_extract(payload,'$.workflow.revision')=?").bind(result==='synced'?'synced':'retry',due,result==='synced'?'':result,id,lease,w.revision).run();
+ return result;
+}
+async function maintenance(env:Env){
+ const now=Math.floor(Date.now()/1000);
+ const rows=await env.DB.prepare("SELECT id FROM enquiries WHERE json_extract(payload,'$.crm.state') IN ('queued','retry','sending') AND json_extract(payload,'$.crm.due')<=? AND json_extract(payload,'$.crm.attempts')<5 LIMIT 10").bind(now).all<{id:string}>();
+ for(const row of rows.results)await syncCRM(env,row.id);
+ const workflows=await env.DB.prepare("SELECT id FROM enquiries WHERE json_extract(payload,'$.crm.state')='synced' AND json_extract(payload,'$.workflow.state') IN ('queued','retry','sending') AND json_extract(payload,'$.workflow.due')<=? AND json_extract(payload,'$.workflow.attempts')<5 LIMIT 10").bind(now).all<{id:string}>();
+ for(const row of workflows.results)await syncWorkflow(env,row.id);
+ const due=await env.DB.prepare("SELECT id,json_extract(payload,'$.followup_date') followup_date FROM enquiries WHERE status<>'closed' AND json_extract(payload,'$.followup_date')<=date('now','+4 hours') ORDER BY followup_date LIMIT 100").all();
+ return {intake_checked:rows.results.length,workflow_checked:workflows.results.length,due:due.results};
+}
+
 export async function onRequest({request:r,env,waitUntil}:{request:Request;env:Env;waitUntil?:(p:Promise<unknown>)=>void}){
  const path=new URL(r.url).pathname.replace(/\/$/,'');let stage='route';try{
  if(path==='/api/health'&&r.method==='GET'){await env.DB.prepare('SELECT 1').first();return json({status:'ok'});}
@@ -87,6 +109,7 @@ export async function onRequest({request:r,env,waitUntil}:{request:Request;env:E
  if(path==='/api/social'&&r.method==='GET')return json((await env.DB.prepare('SELECT platform,url FROM social_accounts WHERE verified=1 AND url IS NOT NULL').all()).results);
  if(path.startsWith('/api/admin/')){
   if(!await authorized(r,env))return json({error:'Unauthorized'},401);
+  if(path==='/api/admin/maintenance'&&r.method==='POST'){return json(await maintenance(env));}
   if(path==='/api/admin/enquiries'&&r.method==='GET'){
    const u=new URL(r.url),status=u.searchParams.get('status')||'all',offset=Number(u.searchParams.get('offset')||0),q=(u.searchParams.get('q')||'').slice(0,100),followup=u.searchParams.get('followup')||'all';
    if(!['all','scheduled','due','none'].includes(followup)||!['all','received','reviewed','closed'].includes(status)||!Number.isSafeInteger(offset)||offset<0||offset>10000)return json({error:'Invalid filter'},400);
@@ -107,7 +130,7 @@ export async function onRequest({request:r,env,waitUntil}:{request:Request;env:E
    if(r.method==='PATCH'){if(r.headers.get('Origin')!==env.SITE_ORIGIN)return json({error:'Forbidden'},403);const body=await readJSON(r,1024);if(!['received','reviewed','closed'].includes(body?.status))return json({error:'Invalid status'},400);const hasDate=Object.prototype.hasOwnProperty.call(body,'followup_date');if(hasDate&&body.followup_date!==null&&!dateOK(body.followup_date))return json({error:'Invalid follow-up date'},400);
     if(body.status==='closed'&&hasDate&&body.followup_date!==null)return json({error:'Clear follow-up before closing'},400);
     // Status and follow-up are changed in one statement; preserve CRM lease and all other JSON fields.
-    const row=await env.DB.prepare("UPDATE enquiries SET status=?,payload=CASE WHEN ?='closed' THEN json_remove(payload,'$.followup_date') WHEN ?=1 AND ? IS NULL THEN json_remove(payload,'$.followup_date') WHEN ?=1 THEN json_set(payload,'$.followup_date',?) ELSE payload END WHERE id=? RETURNING id,status,json_extract(payload,'$.followup_date') followup_date").bind(body.status,body.status,hasDate?1:0,body.followup_date??null,hasDate?1:0,body.followup_date??null,id).first();return row?json(row):json({error:'Not found'},404);}
+    const row=await env.DB.prepare("UPDATE enquiries SET status=?,payload=json_set(CASE WHEN ?='closed' THEN json_remove(payload,'$.followup_date') WHEN ?=1 AND ? IS NULL THEN json_remove(payload,'$.followup_date') WHEN ?=1 THEN json_set(payload,'$.followup_date',?) ELSE payload END,'$.workflow',json_object('revision',COALESCE(json_extract(payload,'$.workflow.revision'),0)+1,'state','queued','attempts',0,'due',0)) WHERE id=? RETURNING id,status,json_extract(payload,'$.followup_date') followup_date").bind(body.status,body.status,hasDate?1:0,body.followup_date??null,hasDate?1:0,body.followup_date??null,id).first();if(!row)return json({error:'Not found'},404);const task=syncWorkflow(env,id).catch(()=>{});if(waitUntil)waitUntil(task);else await task;return json(row);}
   }
   return json({error:'Not found'},404);
  }
