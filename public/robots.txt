@@ -1,5 +1,2 @@
 User-agent: *
-Allow: /
-Disallow: /__forms.html
-Disallow: /thank-you
-Sitemap: https://scholarbridgeconsulting.com/sitemap.xml
+Disallow: /

@@ -1,0 +1,16 @@
+
+/* Additive Team & WeChat style for the original ScholarBridge design. */
+.team-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:20px; }
+.team-card { border:1px solid var(--line); background:#fff; padding:28px 30px; border-radius:15px; box-shadow:var(--shadow); }
+.team-card h3 { font-size:1.4rem; margin:12px 0 10px; letter-spacing:-.028em; }
+.team-card p { color:#5c717b; font-size:14px; margin:0 0 8px; }
+.team-card a { color:var(--teal); font-weight:700; font-size:13px; text-decoration:underline; }
+.team-role { color:var(--teal); font-size:11px; font-weight:800; text-transform:uppercase; letter-spacing:.12em; }
+.team-wechat-layout { display:grid; grid-template-columns: 1.4fr 1fr; gap:48px; align-items:center; }
+.team-wechat-layout p { color:#516873; }
+.wechat-qr-card { max-width:320px; padding:21px; background:#fff; border:1px solid var(--line); border-radius:18px; text-align:center; box-shadow:var(--shadow); justify-self:center; }
+.wechat-qr-card img { display:block; width:100%; height:auto; }
+.wechat-qr-card p { margin:13px 0 0; font-size:14px; font-weight:700; color:var(--navy); }
+.team-note { font-size:13px; }
+@media(max-width:850px) { .team-grid,.team-wechat-layout {grid-template-columns:1fr;} }
+@media(max-width:560px) { .team-card {padding:23px;} }
