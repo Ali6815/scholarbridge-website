@@ -1,5 +1,47 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>ScholarBridge | Research without boundaries</title><link rel="icon" href="assets/favicon.png"><link rel="stylesheet" href="experience/scene.css"><link rel="stylesheet" href="experience/social-links.css"><meta name="description" content="ScholarBridge academic research consultancy supports research methodology, statistical analysis, evidence synthesis, questionnaire development, manuscript editing and doctoral mentoring."><link rel="canonical" href="https://scholarbridgeconsulting.com/"><meta property="og:title" content="ScholarBridge Research Consultancy"><meta property="og:description" content="Ethical research support, academic methods and data analysis."><meta property="og:url" content="https://scholarbridgeconsulting.com/"><meta property="og:type" content="website"></head>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="index,follow"><title>ScholarBridge | Research without boundaries</title><link rel="icon" href="assets/favicon.png"><link rel="stylesheet" href="experience/scene.css"><link rel="stylesheet" href="experience/social-links.css"><meta name="description" content="ScholarBridge academic research consultancy supports research methodology, statistical analysis, evidence synthesis, questionnaire development, manuscript editing and doctoral mentoring."><link rel="canonical" href="https://scholarbridgeconsulting.com/"><meta property="og:title" content="ScholarBridge Research Consultancy"><meta property="og:description" content="Ethical research support, academic methods and data analysis."><meta property="og:url" content="https://scholarbridgeconsulting.com/"><meta property="og:type" content="website">
+<style>
+#sb-cookie {position:fixed;bottom:16px;left:16px;right:16px;max-width:680px;z-index:2147483000;background:#14283d;color:#fff;padding:20px;border:1px solid #bca16b;border-radius:12px;box-shadow:0 8px 32px #0005;font:16px/1.5 system-ui,sans-serif}
+#sb-cookie[hidden],#sb-cookie-options[hidden]{display:none!important}
+#sb-cookie p{margin:8px 0} #sb-cookie a{color:#f4d68c} #sb-cookie button,#sb-cookie-settings{font:inherit;cursor:pointer;padding:8px 12px;border:1px solid #bca16b;border-radius:6px;background:#fff;color:#14283d;margin:4px} #sb-cookie button:focus-visible,#sb-cookie-settings:focus-visible{outline:3px solid #d4a64e;outline-offset:2px}
+</style>
+<script>
+window.dataLayer = window.dataLayer || [];
+function gtag(){dataLayer.push(arguments);}
+gtag('consent','default',{analytics_storage:'denied',ad_storage:'denied',ad_user_data:'denied',ad_personalization:'denied'});
+(function(){
+  var key='sb-consent-v1', loaded=false, choice=null;
+  try {choice=localStorage.getItem(key);} catch(e) {}
+  function apply(value){
+    gtag('consent','update',{analytics_storage:value==='accept'?'granted':'denied',ad_storage:'denied',ad_user_data:'denied',ad_personalization:'denied'});
+    if(value==='accept'&&!loaded){
+      loaded=true;
+      gtag('js',new Date());
+      gtag('config','G-7NTRFKBWXD',{allow_google_signals:false,allow_ad_personalization_signals:false});
+      var tag=document.createElement('script');tag.async=true;tag.src='https://www.googletagmanager.com/gtag/js?id=G-7NTRFKBWXD';document.head.appendChild(tag);
+    }
+  }
+  if(choice==='accept'||choice==='reject')apply(choice);
+  document.addEventListener('DOMContentLoaded',function(){
+    var banner=document.getElementById('sb-cookie'), options=document.getElementById('sb-cookie-options'), check=document.getElementById('sb-cookie-analytics');
+    function save(value){
+      choice=value;try{localStorage.setItem(key,value);}catch(e){}
+      apply(value);banner.hidden=true;options.hidden=true;
+      if(value==='reject'&&loaded){
+        document.cookie.split(';').forEach(function(c){var n=c.split('=')[0].trim();if(/^_ga(?:_|$)/.test(n)){['','; domain='+location.hostname,'; domain=scholarbridgeconsulting.com'].forEach(function(d){document.cookie=n+'=; Max-Age=0; path=/'+d;});}});
+        location.reload();
+      }
+    }
+    document.getElementById('sb-cookie-accept').onclick=function(){save('accept');};
+    document.getElementById('sb-cookie-reject').onclick=function(){save('reject');};
+    document.getElementById('sb-cookie-preferences').onclick=function(){check.checked=choice==='accept';options.hidden=false;check.focus();};
+    document.getElementById('sb-cookie-save').onclick=function(){save(check.checked?'accept':'reject');};
+    document.getElementById('sb-cookie-settings').onclick=function(){banner.hidden=false;check.checked=choice==='accept';options.hidden=false;check.focus();};
+    if(choice!=='accept'&&choice!=='reject')banner.hidden=false;
+  });
+})();
+</script>
+</head>
 <body>
 <header class="nav"><a href="#home" class="brand"><img src="assets/official-logo.webp" alt="ScholarBridge logo"><span>ScholarBridge<small>RESEARCH CONSULTANCY</small></span></a><button class="menu" aria-label="Toggle navigation" aria-expanded="false">☰</button><nav><a href="#home">Home</a><a href="#support">Find support</a><a href="#services">Services</a><a href="#research">Research</a><a href="#team">Our team</a><a href="insights.html">Insights</a></nav><a class="nav-cta" href="book-consultation.html">Book consultation</a></header>
 <main id="home">
@@ -18,6 +60,13 @@
 <section id="services" class="section services"><div class="section-heading"><div><p class="overline">RESEARCH SUPPORT</p><h2>From question to contribution.</h2></div><p>Specialist academic support at every stage of your research journey.</p></div><div class="service-grid" id="servicesGrid"></div><div class="workflow"><div><p class="overline">HOW WE WORK</p><h3>Transparent, evidence-led collaboration</h3></div><div class="workflow-steps"><article><b>01</b><strong>Understand</strong><span>Review your topic, objectives and research requirements.</span></article><article><b>02</b><strong>Plan</strong><span>Agree on a method, scope and expected outputs.</span></article><article><b>03</b><strong>Develop</strong><span>Work through analysis, evidence and interpretation with guidance.</span></article><article><b>04</b><strong>Review</strong><span>Check quality, explain limitations and discuss next steps.</span></article></div></div><article class="method-resource"><img src="experience/world-4.webp" alt="" loading="lazy"><div><p class="overline">RESEARCH METHODOLOGY RESOURCE</p><h3>Anatomy of a Research Paper</h3><p>Understand how a research paper is organized, from the research question and literature to the methodology, results and discussion.</p><a class="gold" href="research-methodology.html#paper-anatomy">View the complete educational poster</a></div></article></section>
 <section id="team" class="section"><div class="section-heading"><div><p class="overline">OUR PEOPLE</p><h2>Meet the team behind the work.</h2></div><p>Research leadership, specialist expertise and project coordination.</p></div><div class="leadership" id="leadership"></div><div class="team-grid" id="teamGrid"></div><a class="textlink" href="team.html">View the existing team profiles</a></section>
 <section class="contact"><div><p class="overline">LET'S WORK TOGETHER</p><h2>Every meaningful study starts with a question.</h2><p>Discuss your goals, methodological needs and next steps with ScholarBridge.</p></div><a href="book-consultation.html" class="gold">Book a consultation</a></section>
-</main><footer><div><b>ScholarBridge Research Consultancy</b><p>Research methodology, analytics and academic support.</p></div><div><a href="mailto:info@scholarbridgeconsulting.com">info@scholarbridgeconsulting.com</a><a href="https://wa.me/971527177257">WhatsApp: +971 52 717 7257</a></div><div><a href="integrity.html">Academic integrity</a><a href="privacy.html">Privacy</a><a href="contact.html">Contact</a></div></footer>
+</main><footer><div><b>ScholarBridge Research Consultancy</b><p>Research methodology, analytics and academic support.</p></div><div><a href="mailto:info@scholarbridgeconsulting.com">info@scholarbridgeconsulting.com</a><a href="https://wa.me/971527177257">WhatsApp: +971 52 717 7257</a></div><div><a href="integrity.html">Academic integrity</a><a href="privacy.html">Privacy</a><a href="contact.html">Contact</a></div><button type="button" id="sb-cookie-settings">Cookie settings</button></footer>
 <dialog id="posterDialog"><div class="dialog-head"><div><p class="overline">SCIENTIFIC POSTER</p><h2 id="posterTitle"></h2></div><button id="posterClose" aria-label="Close poster">×</button></div><div id="posterBody"></div></dialog>
-<dialog id="figureDialog" aria-labelledby="figureDialogTitle"><div class="dialog-head"><h2 id="figureDialogTitle"></h2><button class="ghost" type="button" id="figureClose" aria-label="Close figure">×</button></div><div class="figure-dialog-content"><img id="figureFull" src="experience/figure-trend.svg" alt="Example scientific figure"><p>Illustrative scientific visualization. Not empirical results.</p></div></dialog><script src="experience/figures.js" defer></script><script src="experience/scene.js" defer></script><script src="experience/client-journey.js" defer></script><script src="experience/social-links.js" defer></script></body></html>
+<dialog id="figureDialog" aria-labelledby="figureDialogTitle"><div class="dialog-head"><h2 id="figureDialogTitle"></h2><button class="ghost" type="button" id="figureClose" aria-label="Close figure">×</button></div><div class="figure-dialog-content"><img id="figureFull" src="experience/figure-trend.svg" alt="Example scientific figure"><p>Illustrative scientific visualization. Not empirical results.</p></div></dialog><script src="experience/figures.js" defer></script><script src="experience/scene.js" defer></script><script src="experience/client-journey.js" defer></script><script src="experience/social-links.js" defer></script>
+<section id="sb-cookie" aria-label="Cookie preferences" hidden>
+<strong>Your privacy choices</strong>
+<p>We use optional Google Analytics cookies to understand how visitors use our website. You can accept or reject analytics, or change your preferences at any time. Advertising tracking is disabled. <a href="privacy.html">Privacy policy</a>.</p>
+<button type="button" id="sb-cookie-accept">Accept analytics</button><button type="button" id="sb-cookie-reject">Reject optional cookies</button><button type="button" id="sb-cookie-preferences">Preferences</button>
+<div id="sb-cookie-options" hidden><p>Essential storage: used to remember your privacy choice.</p><label><input type="checkbox" id="sb-cookie-analytics"> Allow analytics cookies</label><button type="button" id="sb-cookie-save">Save preferences</button></div>
+</section>
+</body></html>
