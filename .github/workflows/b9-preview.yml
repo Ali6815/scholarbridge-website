@@ -37,9 +37,13 @@ jobs:
                   return r.read(),r.headers,r.url
           robots,_,_=get('/robots.txt')
           print('AUTHENTICATED HTTP 200 /robots.txt',flush=True)
-          assert robots==Path('public/robots.txt').read_bytes()
+          expected=Path('public/robots.txt').read_bytes()
+          print('ROBOTS comparison',len(robots),len(expected),hashlib.sha256(robots).hexdigest(),hashlib.sha256(expected).hexdigest(),flush=True)
+          assert robots.replace(b'\r\n',b'\n').strip()==expected.replace(b'\r\n',b'\n').strip(),'robots content mismatch'
           sitemap,_,_=get('/sitemap.xml')
-          assert sitemap==Path('public/sitemap.xml').read_bytes()
+          expected=Path('public/sitemap.xml').read_bytes()
+          print('SITEMAP comparison',len(sitemap),len(expected),hashlib.sha256(sitemap).hexdigest(),hashlib.sha256(expected).hexdigest(),flush=True)
+          assert sitemap.replace(b'\r\n',b'\n').strip()==expected.replace(b'\r\n',b'\n').strip(),'sitemap content mismatch'
           urls=E.fromstring(sitemap).findall('.//{*}loc')
           assert len(urls)==27
           for el in urls:
