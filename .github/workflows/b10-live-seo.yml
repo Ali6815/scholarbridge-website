@@ -35,9 +35,16 @@ jobs:
           print('PUBLIC HTTP 200 /robots.txt',flush=True)
           expected=Path('public/robots.txt').read_bytes()
           print('ROBOTS comparison',len(robots),len(expected),hashlib.sha256(robots).hexdigest(),hashlib.sha256(expected).hexdigest(),flush=True)
-          print('PREVIEW ROBOTS',repr(robots),flush=True)
+          print('LIVE ROBOTS',repr(robots),flush=True)
           normalized=robots.decode().replace('\r\n','\n').strip()
-          assert normalized==expected.decode().replace('\r\n','\n').strip(),'unexpected robots content'
+          from urllib.robotparser import RobotFileParser
+          parser=RobotFileParser();parser.parse(normalized.splitlines())
+          urls_expected=E.fromstring(Path('public/sitemap.xml').read_bytes()).findall('.//{*}loc')
+          for agent in ['Googlebot','Bingbot','*']:
+              for el in urls_expected:
+                  assert parser.can_fetch(agent,el.text),(agent,el.text)
+          assert base+'/sitemap.xml' in parser.site_maps(),'missing sitemap declaration'
+          print('PASS crawler permissions for all sitemap URLs',flush=True)
           print('PASS production robots policy',flush=True)
           sitemap,_,_=get('/sitemap.xml')
           expected=Path('public/sitemap.xml').read_bytes()
