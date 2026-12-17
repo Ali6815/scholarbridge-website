@@ -24,6 +24,17 @@ gtag('consent','default',{analytics_storage:'denied',ad_storage:'denied',ad_user
     }
   }
   apply(choice);
+  window.addEventListener('storage',function(event){
+    if(event.storageArea!==localStorage || (event.key!==key && event.key!==null))return;
+    var next=event.newValue==='accept'?'accept':event.newValue==='reject'?'reject':null;
+    if(next===choice)return;
+    choice=next;apply(choice);
+    var banner=document.getElementById('sb-cookie'),options=document.getElementById('sb-cookie-options'),check=document.getElementById('sb-cookie-analytics');
+    if(banner)banner.hidden=choice!==null;
+    if(options)options.hidden=true;
+    if(check)check.checked=choice==='accept';
+    if(choice!=='accept'&&loaded)location.reload();
+  });
   document.addEventListener('DOMContentLoaded',function(){
     if(!document.getElementById('sb-cookie'))document.body.insertAdjacentHTML('beforeend',"<section id=\"sb-cookie\" aria-label=\"Cookie preferences\" hidden>\n<strong>Your privacy choices</strong>\n<p>We use optional Google Analytics cookies to understand how visitors use our website. You can accept or reject analytics, or change your preferences at any time. Advertising tracking is disabled. <a href=\"/privacy.html\">Privacy policy</a>.</p>\n<button type=\"button\" id=\"sb-cookie-accept\">Accept analytics</button><button type=\"button\" id=\"sb-cookie-reject\">Reject optional cookies</button><button type=\"button\" id=\"sb-cookie-preferences\">Preferences</button>\n<div id=\"sb-cookie-options\" hidden><p>Essential storage: used to remember your privacy choice.</p><label><input type=\"checkbox\" id=\"sb-cookie-analytics\"> Allow analytics cookies</label><button type=\"button\" id=\"sb-cookie-save\">Save preferences</button></div>\n</section>");
     if(!document.getElementById('sb-cookie-settings')){var settings=document.createElement('button');settings.type='button';settings.id='sb-cookie-settings';settings.textContent='Cookie preferences';document.body.appendChild(settings);}
