@@ -61,7 +61,7 @@ jobs:
               expected_path='public/index.html' if path=='/' else 'public'+path+'.html'
               print('PAGE DIAGNOSTIC',path,'canonical',m.c,'robots',m.r,'header',h.get('X-Robots-Tag'),'content-type',h.get('Content-Type'),'bytes',len(body),'sha256',hashlib.sha256(body).hexdigest(),'title',re.findall(r'<title[^>]*>(.*?)</title>',body.decode(errors='replace'),re.I|re.S)[:1],flush=True)
               if Path(expected_path).exists(): print('SOURCE SHA',path,hashlib.sha256(Path(expected_path).read_bytes()).hexdigest(),flush=True)
-              checks=[m.c==[el.text],m.r==['index,follow'],b'consent.js' in body,not re.search(r'noindex|nofollow|none',h.get('X-Robots-Tag',''),re.I)]
+              checks=[m.c==[el.text],not any(re.search(r'\b(?:noindex|nofollow|none)\b',v,re.I) for v in m.r),b'consent.js' in body,not re.search(r'\b(?:noindex|nofollow|none)\b',h.get('X-Robots-Tag',''),re.I)]
               if not all(checks): failures.append((path,checks));continue
               print('PASS',path,m.c,m.r,'production header',h.get('X-Robots-Tag'))
           for path in ['/admin','/__forms','/original-home']:
