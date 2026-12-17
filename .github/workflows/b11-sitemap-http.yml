@@ -1,0 +1,36 @@
+name: B11 sitemap HTTP diagnostics
+on:
+  push:
+    branches: [test/b11-sitemap-http]
+permissions:
+  contents: read
+jobs:
+  diagnostic:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - run: |
+          python3 - <<'PY'
+          import urllib.request as u, urllib.error, hashlib, xml.etree.ElementTree as E
+          class NoRedirect(u.HTTPRedirectHandler):
+              def redirect_request(self,*args,**kwargs): return None
+          opener=u.build_opener(NoRedirect())
+          for scheme in ['http','https']:
+              for host in ['scholarbridgeconsulting.com','www.scholarbridgeconsulting.com']:
+                  for agent in ['Mozilla/5.0','Googlebot','Google-InspectionTool']:
+                      url=scheme+'://'+host+'/sitemap.xml'
+                      for hop in range(5):
+                          try: r=opener.open(u.Request(url,headers={'User-Agent':agent}),timeout=15)
+                          except urllib.error.HTTPError as e: r=e
+                          except Exception as e:
+                              print('ERROR',url,agent,str(e),flush=True);break
+                          print('HTTP',agent,url,r.code,{k:v for k,v in r.headers.items() if k.lower() in ['location','content-type','x-robots-tag','cf-ray','cf-mitigated','cache-control','server']},flush=True)
+                          if r.code in [301,302,303,307,308]:
+                              url=u.urljoin(url,r.headers['Location'])
+                              if u.urlparse(url).hostname not in ['scholarbridgeconsulting.com','www.scholarbridgeconsulting.com']: break
+                              continue
+                          b=r.read()
+                          try: print('XML',len(E.fromstring(b).findall('.//{*}loc')),hashlib.sha256(b).hexdigest(),flush=True)
+                          except Exception: print('NONXML',b[:160],flush=True)
+                          break
+          PY
