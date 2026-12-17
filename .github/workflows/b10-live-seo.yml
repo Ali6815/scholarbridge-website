@@ -1,0 +1,66 @@
+name: B10 live production SEO verification
+on:
+  push:
+    branches: [test/b10-live-seo]
+permissions:
+  contents: read
+jobs:
+  preview:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v6
+      - run: |
+          python3 - <<'PY'
+          import os, urllib.request as u, xml.etree.ElementTree as E, re, hashlib
+          from html.parser import HTMLParser
+          from pathlib import Path
+          base='https://scholarbridgeconsulting.com'
+          class NoRedirect(u.HTTPRedirectHandler):
+              def redirect_request(self,*args,**kwargs): return None
+          opener=u.build_opener(NoRedirect())
+          class Meta(HTMLParser):
+              def __init__(self):
+                  super().__init__(); self.c=[]; self.r=[]
+              def handle_starttag(self,t,a):
+                  a=dict(a)
+                  if t=='link' and a.get('rel')=='canonical': self.c.append(a.get('href'))
+                  if t=='meta' and a.get('name','').lower()=='robots': self.r.append(a.get('content',''))
+          def get(path):
+              with opener.open(u.Request(base+path,headers={'User-Agent':'Mozilla/5.0'}),timeout=15) as r:
+                  assert r.status==200,(path,r.status)
+                  assert r.url.startswith(base+'/'),(path,r.url)
+                  return r.read(),r.headers,r.url
+          robots,_,_=get('/robots.txt')
+          print('PUBLIC HTTP 200 /robots.txt',flush=True)
+          expected=Path('public/robots.txt').read_bytes()
+          print('ROBOTS comparison',len(robots),len(expected),hashlib.sha256(robots).hexdigest(),hashlib.sha256(expected).hexdigest(),flush=True)
+          print('PREVIEW ROBOTS',repr(robots),flush=True)
+          normalized=robots.decode().replace('\r\n','\n').strip()
+          assert normalized==expected.decode().replace('\r\n','\n').strip(),'unexpected robots content'
+          print('PASS production robots policy',flush=True)
+          sitemap,_,_=get('/sitemap.xml')
+          expected=Path('public/sitemap.xml').read_bytes()
+          print('SITEMAP comparison',len(sitemap),len(expected),hashlib.sha256(sitemap).hexdigest(),hashlib.sha256(expected).hexdigest(),flush=True)
+          assert sitemap.replace(b'\r\n',b'\n').strip()==expected.replace(b'\r\n',b'\n').strip(),'sitemap content mismatch'
+          urls=E.fromstring(sitemap).findall('.//{*}loc')
+          assert len(urls)==27
+          for el in urls:
+              path=el.text.removeprefix('https://scholarbridgeconsulting.com')
+              body,h,final=get(path)
+              assert final==base+path,(path,final)
+              m=Meta();m.feed(body.decode())
+              assert m.c==[el.text],(path,m.c)
+              assert m.r==['index,follow'],(path,m.r)
+              assert b'consent.js' in body,path
+              assert not re.search(r'noindex|nofollow|none',h.get('X-Robots-Tag',''),re.I),(path,h.get('X-Robots-Tag'))
+              print('PASS',path,m.c,m.r,'production header',h.get('X-Robots-Tag'))
+          for path in ['/admin','/__forms','/original-home']:
+              body,h,_=get(path);m=Meta();m.feed(body.decode())
+              assert any('noindex' in x for x in m.r),(path,m.r)
+              print('EXCLUDED',path)
+          for path in ['/assets/consent.js','/assets/consent.css']:
+              body,_,_=get(path)
+              assert body==Path('public'+path).read_bytes(),path
+              print('UNCHANGED',path)
+          PY
