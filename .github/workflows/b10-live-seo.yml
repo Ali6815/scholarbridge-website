@@ -52,15 +52,17 @@ jobs:
           assert sitemap.replace(b'\r\n',b'\n').strip()==expected.replace(b'\r\n',b'\n').strip(),'sitemap content mismatch'
           urls=E.fromstring(sitemap).findall('.//{*}loc')
           assert len(urls)==27
+          failures=[]
           for el in urls:
               path=el.text.removeprefix('https://scholarbridgeconsulting.com')
               body,h,final=get(path)
               assert final==base+path,(path,final)
               m=Meta();m.feed(body.decode())
-              assert m.c==[el.text],(path,m.c)
-              assert m.r==['index,follow'],(path,m.r)
-              assert b'consent.js' in body,path
-              assert not re.search(r'noindex|nofollow|none',h.get('X-Robots-Tag',''),re.I),(path,h.get('X-Robots-Tag'))
+              expected_path='public/index.html' if path=='/' else 'public'+path+'.html'
+              print('PAGE DIAGNOSTIC',path,'canonical',m.c,'robots',m.r,'header',h.get('X-Robots-Tag'),'content-type',h.get('Content-Type'),'bytes',len(body),'sha256',hashlib.sha256(body).hexdigest(),'title',re.findall(r'<title[^>]*>(.*?)</title>',body.decode(errors='replace'),re.I|re.S)[:1],flush=True)
+              if Path(expected_path).exists(): print('SOURCE SHA',path,hashlib.sha256(Path(expected_path).read_bytes()).hexdigest(),flush=True)
+              checks=[m.c==[el.text],m.r==['index,follow'],b'consent.js' in body,not re.search(r'noindex|nofollow|none',h.get('X-Robots-Tag',''),re.I)]
+              if not all(checks): failures.append((path,checks));continue
               print('PASS',path,m.c,m.r,'production header',h.get('X-Robots-Tag'))
           for path in ['/admin','/__forms','/original-home']:
               body,h,_=get(path);m=Meta();m.feed(body.decode())
@@ -70,4 +72,5 @@ jobs:
               body,_,_=get(path)
               assert body==Path('public'+path).read_bytes(),path
               print('UNCHANGED',path)
+          assert not failures,failures
           PY
