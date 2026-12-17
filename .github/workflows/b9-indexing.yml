@@ -1,0 +1,30 @@
+name: B9 indexing source correction
+on:
+  push:
+    branches: [fix/b9-indexing]
+permissions:
+  contents: read
+jobs:
+  audit:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v6
+      - run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import xml.etree.ElementTree as ET
+          import re
+          root=Path('public')
+          urls=ET.parse(root/'sitemap.xml').findall('.//{*}loc')
+          for u in urls:
+              slug=u.text.removeprefix('https://scholarbridgeconsulting.com/').strip('/')
+              p=root/((slug or 'index')+'.html')
+              s=p.read_text()
+              assert not re.search(r'<meta[^>]*name=["\x27]robots["\x27][^>]*noindex',s,re.I),p
+              assert u.text in s,p
+              print('INDEXABLE',u.text)
+          assert len(urls)==27
+          assert 'Disallow: /\n' not in (root/'robots.txt').read_text()
+          for f in ['admin.html','__forms.html','original-home.html']:
+              assert 'noindex' in (root/f).read_text().lower(),f
+          PY
