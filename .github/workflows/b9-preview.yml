@@ -15,7 +15,7 @@ jobs:
           import urllib.request as u, xml.etree.ElementTree as E, re, hashlib
           from html.parser import HTMLParser
           from pathlib import Path
-          base='https://fix-b9-indexing.scholarbridge-15x.pages.dev'
+          base='https://9f2adfa3.scholarbridge-15x.pages.dev'
           class Meta(HTMLParser):
               def __init__(self):
                   super().__init__(); self.c=[]; self.r=[]
@@ -24,7 +24,7 @@ jobs:
                   if t=='link' and a.get('rel')=='canonical': self.c.append(a.get('href'))
                   if t=='meta' and a.get('name','').lower()=='robots': self.r.append(a.get('content',''))
           def get(path):
-              with u.urlopen(base+path,timeout=15) as r:
+              with u.urlopen(u.Request(base+path,headers={'User-Agent':'Mozilla/5.0'}),timeout=15) as r:
                   assert r.status==200,(path,r.status)
                   assert r.url.startswith(base+'/'),(path,r.url)
                   return r.read(),r.headers,r.url
