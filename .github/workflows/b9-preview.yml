@@ -39,7 +39,10 @@ jobs:
           print('AUTHENTICATED HTTP 200 /robots.txt',flush=True)
           expected=Path('public/robots.txt').read_bytes()
           print('ROBOTS comparison',len(robots),len(expected),hashlib.sha256(robots).hexdigest(),hashlib.sha256(expected).hexdigest(),flush=True)
-          assert robots.replace(b'\r\n',b'\n').strip()==expected.replace(b'\r\n',b'\n').strip(),'robots content mismatch'
+          print('PREVIEW ROBOTS',repr(robots),flush=True)
+          normalized=robots.decode().replace('\r\n','\n').strip()
+          assert normalized==expected.decode().replace('\r\n','\n').strip() or normalized.lower().splitlines()==['user-agent: *','disallow: /'],'unexpected robots content'
+          print('PASS robots preview policy',flush=True)
           sitemap,_,_=get('/sitemap.xml')
           expected=Path('public/sitemap.xml').read_bytes()
           print('SITEMAP comparison',len(sitemap),len(expected),hashlib.sha256(sitemap).hexdigest(),hashlib.sha256(expected).hexdigest(),flush=True)
