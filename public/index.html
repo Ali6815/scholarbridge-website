@@ -1,55 +1,8 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="index,follow"><title>ScholarBridge | Research without boundaries</title><link rel="icon" href="assets/favicon.png"><link rel="stylesheet" href="experience/scene.css"><link rel="stylesheet" href="experience/social-links.css"><meta name="description" content="ScholarBridge academic research consultancy supports research methodology, statistical analysis, evidence synthesis, questionnaire development, manuscript editing and doctoral mentoring."><link rel="canonical" href="https://scholarbridgeconsulting.com/"><meta property="og:title" content="ScholarBridge Research Consultancy"><meta property="og:description" content="Ethical research support, academic methods and data analysis."><meta property="og:url" content="https://scholarbridgeconsulting.com/"><meta property="og:type" content="website">
-<style>
-#sb-cookie {position:fixed;bottom:16px;left:16px;right:16px;max-width:680px;z-index:2147483000;background:#14283d;color:#fff;padding:20px;border:1px solid #bca16b;border-radius:12px;box-shadow:0 8px 32px #0005;font:16px/1.5 system-ui,sans-serif}
-#sb-cookie[hidden],#sb-cookie-options[hidden]{display:none!important}
-#sb-cookie p{margin:8px 0} #sb-cookie a{color:#f4d68c} #sb-cookie button,#sb-cookie-settings{font:inherit;cursor:pointer;padding:8px 12px;border:1px solid #bca16b;border-radius:6px;background:#fff;color:#14283d;margin:4px} #sb-cookie button:focus-visible,#sb-cookie-settings:focus-visible{outline:3px solid #d4a64e;outline-offset:2px}
-</style>
-<script>
-window.dataLayer = window.dataLayer || [];
-function gtag(){dataLayer.push(arguments);}
-gtag('consent','default',{analytics_storage:'denied',ad_storage:'denied',ad_user_data:'denied',ad_personalization:'denied'});
-(function(){
-  var key='sb-consent-v1', loaded=false, choice=null;
-  try {choice=localStorage.getItem(key);} catch(e) {}
-  function clearAnalyticsCookies(){
-    var paths=['/'], parts=location.pathname.split('/').filter(Boolean);
-    for(var i=1;i<=parts.length;i++){var p='/'+parts.slice(0,i).join('/');paths.push(p,p+'/');}
-    var domains=[''];var labels=location.hostname.split('.');for(var j=0;j<labels.length-1;j++)domains.push('; domain='+labels.slice(j).join('.'));
-    document.cookie.split(';').forEach(function(c){var name=c.split('=')[0].trim();if(/^_ga(?:_|$)/.test(name))paths.forEach(function(p){domains.forEach(function(d){document.cookie=name+'=; Max-Age=0; expires=Thu, 01 Jan 1970 00:00:00 GMT; path='+p+d;});});});
-  }
-  function apply(value){
-    window['ga-disable-G-7NTRFKBWXD']=value!=='accept';
-    if(value!=='accept')clearAnalyticsCookies();
-    gtag('consent','update',{analytics_storage:value==='accept'?'granted':'denied',ad_storage:'denied',ad_user_data:'denied',ad_personalization:'denied'});
-    if(value==='accept'&&!loaded){
-      loaded=true;
-      gtag('js',new Date());
-      gtag('config','G-7NTRFKBWXD',{allow_google_signals:false,allow_ad_personalization_signals:false});
-      var tag=document.createElement('script');tag.async=true;tag.src='https://www.googletagmanager.com/gtag/js?id=G-7NTRFKBWXD';document.head.appendChild(tag);
-    }
-  }
-  apply(choice);
-  document.addEventListener('DOMContentLoaded',function(){
-    var banner=document.getElementById('sb-cookie'), options=document.getElementById('sb-cookie-options'), check=document.getElementById('sb-cookie-analytics');
-    function save(value){
-      choice=value;try{localStorage.setItem(key,value);}catch(e){}
-      apply(value);banner.hidden=true;options.hidden=true;
-      if(value==='reject'&&loaded){
-        clearAnalyticsCookies();
-        location.reload();
-      }
-    }
-    document.getElementById('sb-cookie-accept').onclick=function(){save('accept');};
-    document.getElementById('sb-cookie-reject').onclick=function(){save('reject');};
-    document.getElementById('sb-cookie-preferences').onclick=function(){check.checked=choice==='accept';options.hidden=false;check.focus();};
-    document.getElementById('sb-cookie-save').onclick=function(){save(check.checked?'accept':'reject');};
-    document.getElementById('sb-cookie-settings').onclick=function(){banner.hidden=false;check.checked=choice==='accept';options.hidden=false;check.focus();};
-    if(choice!=='accept'&&choice!=='reject')banner.hidden=false;
-  });
-})();
-</script>
-</head>
+
+
+<link rel="stylesheet" href="/assets/consent.css"><script src="/assets/consent.js"></script></head>
 <body>
 <header class="nav"><a href="#home" class="brand"><img src="assets/official-logo.webp" alt="ScholarBridge logo"><span>ScholarBridge<small>RESEARCH CONSULTANCY</small></span></a><button class="menu" aria-label="Toggle navigation" aria-expanded="false">☰</button><nav><a href="#home">Home</a><a href="#support">Find support</a><a href="#services">Services</a><a href="#research">Research</a><a href="#team">Our team</a><a href="insights.html">Insights</a></nav><a class="nav-cta" href="book-consultation.html">Book consultation</a></header>
 <main id="home">
