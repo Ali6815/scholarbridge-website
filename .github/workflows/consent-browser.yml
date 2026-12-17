@@ -1,0 +1,21 @@
+name: Consent Chromium browser tests
+on:
+  push:
+    branches: [fix/consent-phase1]
+    paths: ['tests/consent.browser.spec.cjs','public/**','.github/workflows/consent-browser.yml']
+permissions:
+  contents: read
+jobs:
+  chromium:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '22'
+      - run: npm install --no-save --package-lock=false @playwright/test@1.58.2
+      - run: npx playwright install --with-deps chromium
+      - run: |
+          python3 -m http.server 8765 --bind 127.0.0.1 --directory public > /tmp/consent-server.log 2>&1 &
+          npx playwright test tests/consent.browser.spec.cjs --workers=1 --reporter=line
