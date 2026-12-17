@@ -12,7 +12,15 @@ gtag('consent','default',{analytics_storage:'denied',ad_storage:'denied',ad_user
 (function(){
   var key='sb-consent-v1', loaded=false, choice=null;
   try {choice=localStorage.getItem(key);} catch(e) {}
+  function clearAnalyticsCookies(){
+    var paths=['/'], parts=location.pathname.split('/').filter(Boolean);
+    for(var i=1;i<=parts.length;i++){var p='/'+parts.slice(0,i).join('/');paths.push(p,p+'/');}
+    var domains=[''];var labels=location.hostname.split('.');for(var j=0;j<labels.length-1;j++)domains.push('; domain='+labels.slice(j).join('.'));
+    document.cookie.split(';').forEach(function(c){var name=c.split('=')[0].trim();if(/^_ga(?:_|$)/.test(name))paths.forEach(function(p){domains.forEach(function(d){document.cookie=name+'=; Max-Age=0; expires=Thu, 01 Jan 1970 00:00:00 GMT; path='+p+d;});});});
+  }
   function apply(value){
+    window['ga-disable-G-7NTRFKBWXD']=value!=='accept';
+    if(value!=='accept')clearAnalyticsCookies();
     gtag('consent','update',{analytics_storage:value==='accept'?'granted':'denied',ad_storage:'denied',ad_user_data:'denied',ad_personalization:'denied'});
     if(value==='accept'&&!loaded){
       loaded=true;
@@ -21,14 +29,14 @@ gtag('consent','default',{analytics_storage:'denied',ad_storage:'denied',ad_user
       var tag=document.createElement('script');tag.async=true;tag.src='https://www.googletagmanager.com/gtag/js?id=G-7NTRFKBWXD';document.head.appendChild(tag);
     }
   }
-  if(choice==='accept'||choice==='reject')apply(choice);
+  apply(choice);
   document.addEventListener('DOMContentLoaded',function(){
     var banner=document.getElementById('sb-cookie'), options=document.getElementById('sb-cookie-options'), check=document.getElementById('sb-cookie-analytics');
     function save(value){
       choice=value;try{localStorage.setItem(key,value);}catch(e){}
       apply(value);banner.hidden=true;options.hidden=true;
       if(value==='reject'&&loaded){
-        document.cookie.split(';').forEach(function(c){var n=c.split('=')[0].trim();if(/^_ga(?:_|$)/.test(n)){['','; domain='+location.hostname,'; domain=scholarbridgeconsulting.com'].forEach(function(d){document.cookie=n+'=; Max-Age=0; path=/'+d;});}});
+        clearAnalyticsCookies();
         location.reload();
       }
     }
