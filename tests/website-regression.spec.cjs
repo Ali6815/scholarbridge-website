@@ -6,13 +6,17 @@ const excluded=['admin.html','__forms.html'];
 const pages=fs.readdirSync(root).filter(x=>x.endsWith('.html')&&!excluded.includes(x));
 for(const viewport of [{width:1280,height:800},{width:390,height:844}]){
  for(const file of pages)test(file+' '+viewport.width,async({browser})=>{
- const context=await browser.newContext({viewport});const errors=[],bad=[],tracking=[];
- await context.route('**/*',async r=>{const u=new URL(r.request().url());if(u.origin===base&&u.pathname==='/api/config'&&r.request().method()==='GET')return r.fulfill({status:200,contentType:'application/json',body:JSON.stringify({enabled:false})});if(u.origin===base&&['GET','HEAD'].includes(r.request().method()))return r.continue();if(/google-analytics|googletagmanager|doubleclick|googleadservices/.test(u.hostname))tracking.push(u.href);return r.abort();});
+ const context=await browser.newContext({viewport});const errors=[],bad=[],tracking=[];let configHits=0;
+ await context.route('**/*',async r=>{const u=new URL(r.request().url());if(u.origin===base&&u.pathname==='/api/config'&&r.request().method()==='GET'){configHits++;return r.fulfill({status:200,contentType:'application/json',body:JSON.stringify({enabled:false})});}if(u.origin===base&&['GET','HEAD'].includes(r.request().method()))return r.continue();if(/google-analytics|googletagmanager|doubleclick|googleadservices/.test(u.hostname))tracking.push(u.href);return r.abort();});
  const p=await context.newPage();p.on('pageerror',e=>errors.push(e.message));p.on('response',r=>{if(r.url().startsWith(base)&&r.status()>=400)bad.push(r.url()+' '+r.status())});
  const res=await p.goto(base+'/'+file,{waitUntil:'load'});expect(res.status()).toBe(200);
  await expect(p.locator('#sb-cookie')).toBeVisible();await expect(p.locator('#sb-cookie-reject')).toBeVisible();
  await p.locator('#sb-cookie-reject').click();await expect(p.locator('#sb-cookie')).toBeHidden();
  expect(await p.evaluate(()=>window['ga-disable-G-7NTRFKBWXD'])).toBe(true);
+ await p.evaluate(async()=>{await document.fonts.ready;const finite=document.getAnimations().filter(a=>Number.isFinite(a.effect?.getComputedTiming().endTime));await Promise.race([Promise.allSettled(finite.map(a=>a.finished)),new Promise(r=>setTimeout(r,2500))]);});
+ await p.waitForTimeout(1000);
+ if(['book-consultation.html','contact.html'].includes(file)){await expect.poll(()=>configHits).toBeGreaterThan(0);await expect(p.locator('.online-enquiry')).toBeHidden();await expect(p.locator('#contact-form')).toBeVisible();}
+ if(file==='systematic-literature-review.html'){const region=p.locator('.table-scroll');await expect(region).toHaveAttribute('tabindex','0');await region.focus();await expect(region).toBeFocused();if(viewport.width===390){const overflow=await region.evaluate(e=>e.scrollWidth>e.clientWidth);if(overflow){await p.keyboard.press('ArrowRight');await expect.poll(()=>region.evaluate(e=>e.scrollLeft)).toBeGreaterThan(0);}}}
  const axe=await new AxeBuilder({page:p}).withTags(['wcag2a','wcag2aa','wcag21a','wcag21aa']).analyze();
  console.log('AXE '+JSON.stringify({file,width:viewport.width,violations:axe.violations.map(v=>({id:v.id,impact:v.impact,targets:v.nodes.map(n=>({target:n.target,details:n.any.map(a=>a.data)}))}))}));
  expect.soft(axe.violations.map(v=>({id:v.id,targets:v.nodes.map(n=>n.target)})),'WCAG automated violations').toEqual([]);
