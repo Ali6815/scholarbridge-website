@@ -1,0 +1,25 @@
+const {test,expect}=require('@playwright/test');
+const fs=require('node:fs'),path=require('node:path');
+const base='http://127.0.0.1:8765',root=path.resolve('public');
+const excluded=['admin.html','__forms.html','original-home.html'];
+const pages=fs.readdirSync(root).filter(x=>x.endsWith('.html')&&!excluded.includes(x));
+for(const viewport of [{width:1280,height:800},{width:390,height:844}]){
+ for(const file of pages)test(file+' '+viewport.width,async({browser})=>{
+ const context=await browser.newContext({viewport});const errors=[],bad=[],tracking=[];
+ await context.route('**/*',async r=>{const u=new URL(r.request().url());if(u.origin===base&&['GET','HEAD'].includes(r.request().method()))return r.continue();if(/google-analytics|googletagmanager|doubleclick|googleadservices/.test(u.hostname))tracking.push(u.href);return r.abort();});
+ const p=await context.newPage();p.on('pageerror',e=>errors.push(e.message));p.on('response',r=>{if(r.url().startsWith(base)&&r.status()>=400)bad.push(r.url()+' '+r.status())});
+ const res=await p.goto(base+'/'+file,{waitUntil:'load'});expect(res.status()).toBe(200);
+ await expect(p.locator('#sb-cookie')).toBeVisible();await expect(p.locator('#sb-cookie-reject')).toBeVisible();
+ await p.locator('#sb-cookie-reject').click();await expect(p.locator('#sb-cookie')).toBeHidden();
+ expect(await p.evaluate(()=>window['ga-disable-G-7NTRFKBWXD'])).toBe(true);
+ const audit=await p.evaluate(()=>({title:document.title,lang:document.documentElement.lang,overflow:document.documentElement.scrollWidth-innerWidth,links:[...document.querySelectorAll('a[href]')].map(a=>({href:a.getAttribute('href'),name:(a.textContent||'').trim()||a.getAttribute('aria-label')||a.getAttribute('title')||a.querySelector('img')?.alt||''})),settings:!!document.querySelector('#sb-cookie-settings')}));
+ expect(audit.title).not.toBe('');expect(audit.settings).toBe(true);
+ const broken=[];for(const a of audit.links){if(!a.href||a.href.startsWith('#'))continue;const u=new URL(a.href,base+'/'+file);if(u.origin===base){let f=path.join(root,decodeURIComponent(u.pathname));if(!fs.existsSync(f)&&!fs.existsSync(f+'.html')&&!fs.existsSync(path.join(f,'index.html')))broken.push(a.href);}}
+ console.log(JSON.stringify({file,width:viewport.width,errors,bad,broken,overflow:audit.overflow,lang:audit.lang,unnamedLinks:audit.links.filter(a=>!a.name).length,contactLinks:audit.links.filter(a=>/^(mailto:|tel:|https:\/\/wa.me\/)/.test(a.href)).map(a=>a.href)}));
+ expect.soft(errors,'JavaScript errors').toEqual([]);expect.soft(bad,'local resource failures').toEqual([]);expect.soft(broken,'broken local links').toEqual([]);expect.soft(tracking,'tracking before consent').toEqual([]);expect.soft(audit.overflow,'horizontal overflow').toBeLessThanOrEqual(2);
+ if(file==='book-consultation.html'){const form=p.locator('#contact-form');await expect(form).toBeVisible();expect(await form.evaluate(f=>f.checkValidity())).toBe(false);await expect(p.locator('#client-email')).toHaveAttribute('type','email');}
+ await context.close();
+ });
+}
+for(const file of excluded)test('excluded direct access '+file,async({request})=>{const r=await request.get(base+'/'+file);expect(r.status()).toBe(200);console.log(file+' direct HTTP '+r.status());});
+test('SEO metadata unchanged from main baseline',()=>{const cp=require('node:child_process');const tags=s=>(s.match(/<title\b[^>]*>[\s\S]*?<\/title>|<meta\b[^>]*>|<link\b[^>]*rel=["']canonical["'][^>]*>/gi)||[]);for(const f of pages){const old=cp.execFileSync('git',['show','origin/main:public/'+f],{encoding:'utf8'});expect(tags(fs.readFileSync(path.join(root,f),'utf8')),f).toEqual(tags(old));}});

@@ -1,0 +1,23 @@
+name: Website regression B6
+on:
+  push:
+    branches: [fix/consent-phase1]
+    paths: ['tests/website-regression.spec.cjs','public/**','.github/workflows/website-regression.yml']
+permissions:
+  contents: read
+jobs:
+  regression:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v6
+      - run: git fetch origin main:refs/remotes/origin/main
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '22'
+      - run: npm install --no-save --package-lock=false @playwright/test@1.58.2
+      - run: npx playwright install --with-deps chromium
+      - run: |
+          python3 -m http.server 8765 --bind 127.0.0.1 --directory public >/tmp/regression-server.log 2>&1 &
+          for i in $(seq 1 30); do curl -fsS http://127.0.0.1:8765/index.html >/dev/null && break; sleep 1; done
+          npx playwright test tests/website-regression.spec.cjs --workers=2 --reporter=line
