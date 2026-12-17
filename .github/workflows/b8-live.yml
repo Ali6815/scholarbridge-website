@@ -1,0 +1,41 @@
+name: B8 live production verification
+on:
+  push:
+    branches: [test/b8-live-production]
+permissions:
+  contents: read
+jobs:
+  live:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '22'
+      - run: npm install --no-save --package-lock=false @playwright/test@1.58.2 @axe-core/playwright@4.11.1
+      - run: npx playwright install --with-deps chromium
+      - run: |
+          cat > b8.spec.cjs <<'EOF'
+          const {test,expect}=require('@playwright/test');
+          const AxeBuilder=require('@axe-core/playwright').default;
+          const base='https://scholarbridgeconsulting.com';
+          const fs=require('node:fs');
+          test('live consent and actual Google requests',async({browser})=>{
+            const c=await browser.newContext();const p=await c.newPage();const hits=[],responses=[];
+            await c.route('**/*',r=>{const q=r.request();return q.method()==='POST'&&!/google-analytics\.com$/.test(new URL(q.url()).hostname)?r.abort():r.continue()});
+            p.on('request',r=>{if(/google-analytics|googletagmanager|doubleclick|googleadservices/.test(new URL(r.url()).hostname))hits.push(r.url())});
+            p.on('response',r=>{if(/google-analytics|googletagmanager/.test(new URL(r.url()).hostname))responses.push({url:new URL(r.url()).pathname,status:r.status()})});
+            await p.goto(base);await expect(p.locator('#sb-cookie')).toBeVisible();await p.waitForTimeout(1500);expect(hits).toHaveLength(0);
+            await p.locator('#sb-cookie-reject').click();await p.goto(base+'/services.html');await expect(p.locator('#sb-cookie')).toBeHidden();expect(hits).toHaveLength(0);
+            await p.locator('#sb-cookie-settings').click();await p.locator('#sb-cookie-accept').click();
+            await expect.poll(()=>hits.some(x=>x.includes('/g/collect')),{timeout:20000}).toBe(true);
+            console.log('GA evidence',JSON.stringify({responses,signals:hits.filter(x=>x.includes('/g/collect')).map(x=>{const u=new URL(x);return {gcs:u.searchParams.get('gcs'),gcd:u.searchParams.get('gcd'),tid:u.searchParams.get('tid')}}),consent:await p.evaluate(()=>window.dataLayer.map(x=>Array.from(x)).filter(x=>x[0]==='consent'))}));
+            await p.locator('#sb-cookie-settings').click();await p.locator('#sb-cookie-reject').click();await p.waitForLoadState('load');const n=hits.length;await p.goto(base+'/contact.html');await p.waitForTimeout(1500);expect(hits.length).toBe(n);expect((await c.cookies()).filter(x=>/^_ga(?:_|$)/.test(x.name))).toHaveLength(0);await c.close();
+          });
+          for(const width of [1280,390])for(const file of fs.readdirSync('public').filter(f=>f.endsWith('.html')&&!['admin.html','__forms.html'].includes(f)))test(file+' '+width,async({browser})=>{
+            const c=await browser.newContext({viewport:{width,height:844}});await c.route('**/*',r=>['GET','HEAD'].includes(r.request().method())?r.continue():r.abort());const p=await c.newPage();const errors=[];p.on('pageerror',e=>errors.push(e.message));const r=await p.goto(base+'/'+file);expect(r.status()).toBe(200);await expect(p.locator('#sb-cookie')).toBeVisible();await p.locator('#sb-cookie-reject').click();await p.evaluate(async()=>{await document.fonts.ready;await Promise.race([Promise.allSettled(document.getAnimations().filter(a=>Number.isFinite(a.effect?.getComputedTiming().endTime)).map(a=>a.finished)),new Promise(r=>setTimeout(r,2500))])});await p.waitForTimeout(1000);const a=await new AxeBuilder({page:p}).withTags(['wcag2a','wcag2aa','wcag21a','wcag21aa']).analyze();console.log('LIVE',JSON.stringify({file,width,errors,violations:a.violations.map(v=>({id:v.id,targets:v.nodes.map(n=>n.target)}))}));expect.soft(errors).toEqual([]);expect.soft(a.violations.map(v=>v.id)).toEqual([]);expect.soft(await p.evaluate(()=>document.documentElement.scrollWidth-innerWidth)).toBeLessThanOrEqual(2);if(file==='book-consultation.html'){await expect(p.locator('#contact-form')).toBeVisible();expect(await p.locator('#contact-form').evaluate(f=>f.checkValidity())).toBe(false)}await c.close();
+          });
+          test('live SEO and read-only API',async({request})=>{for(const path of ['/robots.txt','/sitemap.xml','/api/config','/assets/consent.js']){const r=await request.get(base+path);console.log('HTTP',path,r.status(),r.headers()['content-type']);expect.soft(r.status()).toBe(200);if(path==='/sitemap.xml')expect.soft(await r.text()).toContain('scholarbridgeconsulting.com');if(path==='/api/config')expect.soft(r.headers()['content-type']).toContain('json');if(path==='/assets/consent.js')expect.soft(await r.text()).toBe(fs.readFileSync('public/assets/consent.js','utf8'));}});
+          EOF
+          npx playwright test b8.spec.cjs --workers=2 --reporter=line
