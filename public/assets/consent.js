@@ -1,3 +1,5 @@
+if (!window.__sbConsentInitialized) {
+window.__sbConsentInitialized = true;
 window.dataLayer = window.dataLayer || [];
 function gtag(){dataLayer.push(arguments);}
 gtag('consent','default',{analytics_storage:'denied',ad_storage:'denied',ad_user_data:'denied',ad_personalization:'denied'});
@@ -27,11 +29,11 @@ gtag('consent','default',{analytics_storage:'denied',ad_storage:'denied',ad_user
     if(!document.getElementById('sb-cookie-settings')){var settings=document.createElement('button');settings.type='button';settings.id='sb-cookie-settings';settings.textContent='Cookie preferences';document.body.appendChild(settings);}
     var banner=document.getElementById('sb-cookie'), options=document.getElementById('sb-cookie-options'), check=document.getElementById('sb-cookie-analytics');
     function save(value){
-      choice=value;try{localStorage.setItem(key,value);}catch(e){}
+      choice=value;var persisted=false;try{localStorage.setItem(key,value);persisted=true;}catch(e){}
       apply(value);banner.hidden=true;options.hidden=true;
       if(value==='reject'&&loaded){
         clearAnalyticsCookies();
-        location.reload();
+        if(persisted)location.reload();
       }
     }
     document.getElementById('sb-cookie-accept').onclick=function(){save('accept');};
@@ -42,3 +44,5 @@ gtag('consent','default',{analytics_storage:'denied',ad_storage:'denied',ad_user
     if(choice!=='accept'&&choice!=='reject')banner.hidden=false;
   });
 })();
+
+}
